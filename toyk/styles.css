@@ -1,0 +1,134 @@
+:root {
+  color-scheme: dark;
+  background: #080d1a;
+  color: #f3f5ff;
+  font-family: Arial, sans-serif;
+}
+
+body {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: -35px;
+  z-index: -1;
+  background: linear-gradient(135deg, #101a3440, #060918c9),
+              url("../static/toyk_cover.jpg") center 35% / cover;
+  filter: blur(25px);
+}
+
+main {
+  width: min(86%, 940px);
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  align-items: center;
+  gap: clamp(44px, 7vw, 100px);
+  padding: 48px 0;
+}
+
+.cover {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 24px 70px #02051099, 0 0 0 1px #dae2ff30;
+}
+
+p, h1 { margin: 0 }
+
+.artist {
+  text-transform: uppercase;
+  letter-spacing: .38em;
+  font-size: 13px;
+  color: #d3ddfb;
+}
+
+h1 {
+  font: normal clamp(54px, 6vw, 80px)/1.15 Georgia, serif;
+  letter-spacing: .075em;
+  margin: 12px 0;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #e7cbdc;
+  font-size: 14px;
+  letter-spacing: .09em;
+}
+
+.status::after, .status::before {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, #e7cbdc70, transparent);
+}
+
+.status::before { display: none }
+
+.platforms {
+  display: grid;
+  gap: 10px;
+  margin-top: 30px;
+}
+
+a {
+  display: grid;
+  place-items: center;
+  position: relative;
+  height: 56px;
+  background: #aabfff10;
+  border: 1px solid #c1d1ff38;
+  border-radius: 14px;
+  color: inherit;
+  text-decoration: none;
+}
+
+a img {
+  width: 112px;
+  height: 32px;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+}
+
+[data-platform="youtube_music"] img { transform: scale(1.95) }
+[data-platform="apple_music"] img { transform: scale(.84) }
+
+a[href]::after {
+  content: "↗";
+  position: absolute;
+  right: 20px;
+  font-size: 20px;
+}
+
+a[href]:is(:hover, :focus-visible) {
+  background: #aabfff30;
+  border-color: #e2e8ff99;
+}
+
+@media (max-width: 760px) {
+  main {
+    width: min(86%, 380px);
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 26px;
+    padding: 32px 0;
+    text-align: center;
+  }
+  section { width: 100% }
+  .cover { width: min(92%, 37svh) }
+  .artist { font-size: 11px }
+  h1 { font-size: 46px; margin: 6px 0 }
+  .status::before { display: block; transform: scaleX(-1) }
+  .platforms { margin-top: 20px; gap: 8px }
+  a { height: 49px }
+  a img { height: 28px }
+}

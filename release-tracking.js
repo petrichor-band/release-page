@@ -16,7 +16,7 @@
     utm_music_part: value(legacy ? "utm_campaign" : "utm_music_part"),
     utm_content: value("utm_content") || value("utm_creative")
   };
-  // Compatibilité avec la fonction track en production jusqu’à sa migration.
+  // track v6 conserve les colonnes historiques. Les vues privées les renomment.
   const storageFields = {
     utm_source: utm.utm_source,
     utm_medium: utm.utm_campaign,

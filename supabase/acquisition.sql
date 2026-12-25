@@ -1,7 +1,7 @@
--- PROPOSITION NON APPLIQUÉE. Avant ouverture des liens TOYK uniquement.
--- Confirmer que toutes les sessions existantes sont celles de Stay.
--- Déployer aussi la prise en charge de release_id dans track (voir README).
+-- Migration appliquée en deux étapes. Ne pas rejouer.
+-- 1. release_attribution_and_reporting
 begin;
+set local lock_timeout = '5s';
 alter table public.sessions add column release_id text
   check (release_id in ('stay', 'toyk'));
 update public.sessions set release_id = 'stay' where release_id is null;
@@ -34,6 +34,12 @@ begin
     raise exception 'Écart de volumes après rapprochement';
   end if;
 end $$;
+commit;
+
+-- 2. require_release_on_sessions, après déploiement de track v6 et contrôle des valeurs.
+begin;
+set local lock_timeout = '5s';
+alter table public.sessions alter column release_id set not null;
 commit;
 
 -- Exemple de filtre pour les clics attribués. Compter les visites séparément.

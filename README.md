@@ -22,15 +22,15 @@ Le morceau vient de la page. Les sessions sont séparées par morceau et attribu
 
 ## Avant la sortie de TOYK
 
-1. Valider la migration ci-dessous et vérifier le stockage du morceau.
+1. Vérifier sur une simulation que la page transmet bien release_id = toyk.
 2. Dans app.js, remplacer uniquement `toyk: null` par `toyk: "IDENTIFIANT_NUMERIQUE"` avec le numéro du pixel dédié. Sans identifiant, aucun pixel Meta ne démarre pour TOYK.
 3. Dans toyk/index.html, ajouter un href HTTPS à chaque destination confirmée et remplacer « Coming soon » par « Out now ». Le premier lien actif démarre la collecte.
 4. Tester avec `node --test tests/tracking.cjs` (simulation sans réseau). GitHub Pages publie la racine de main.
 
-## Migration proposée, à approuver avant application
+## Migration appliquée dans Supabase
 
-La fonction track conserve les quatre champs dans sessions. Les clics rejoignent sessions.id via clicks.session_id. Le site transmet déjà release_id mais track ne l’enregistre pas encore.
+Les migrations release_attribution_and_reporting et require_release_on_sessions sont appliquées. Le fichier supabase/acquisition.sql documente les deux étapes. Ne pas le rejouer sur la base existante.
 
-1. Confirmer que l’historique provient exclusivement de Stay. Tester supabase/acquisition.sql sur une copie. Les vues privées conservent les valeurs brutes dans les tables existantes. Aucun accès public aux vues n’est nécessaire.
-2. Pendant que TOYK reste en annonce, ajouter release_id à sessions et reprendre Stay comme prévu dans le script. Dans les deux chemins de création de session de track (visite et clic sans session), valider puis enregistrer release_id. Refuser les valeurs autres que stay et toyk et les conflits avec une session existante. Contrôler les sessions sans identifiant pendant la transition avant de rendre le champ obligatoire. Ne jamais affecter Stay par défaut après ouverture de TOYK.
-3. Pour le futur filtre, utiliser release_id sur chacune des deux vues. Calculer les visites et les pages vues depuis acquisition et les clics par plateforme depuis outbound_clicks. Exclure les sources nulles du bilan d’acquisition uniquement. Vérifier les volumes par jour et plateforme avant bascule.
+La fonction track v6 enregistre le morceau lors de la création d’une session, y compris si un clic arrive en premier. Elle refuse les valeurs absentes ou inconnues (400) et les conflits de morceau (409). Les liens historiques restent utilisables grâce au script actuel. Les anciennes versions du script sans release_id doivent être rechargées.
+
+Le schéma privé release_reporting expose deux vues aux lecteurs autorisés. Filtrer chacune sur release_id (stay ou toyk). Pour les visites et les pages vues, utiliser acquisition. Pour les clics par plateforme, utiliser outbound_clicks. Exclure les sources nulles du bilan d’acquisition uniquement. Les colonnes UTM historiques restent intactes.

@@ -23,7 +23,7 @@ Le morceau vient de la page. Les sessions sont séparées par morceau et attribu
 ## Avant la sortie de TOYK
 
 1. Vérifier sur une simulation que la page transmet bien release_id = toyk.
-2. Dans app.js, remplacer uniquement `toyk: null` par `toyk: "IDENTIFIANT_NUMERIQUE"` avec le numéro du pixel dédié. Sans identifiant, aucun pixel Meta ne démarre pour TOYK.
+2. Le pixel dédié à TOYK est configuré dans app.js. Il reste inactif tant qu’aucun lien de streaming HTTPS n’est renseigné.
 3. Dans toyk/index.html, ajouter un href HTTPS à chaque destination confirmée et remplacer « Coming soon » par « Out now ». Le premier lien actif démarre la collecte.
 4. Tester avec `node --test tests/tracking.cjs` (simulation sans réseau). GitHub Pages publie la racine de main.
 

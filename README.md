@@ -1,26 +1,36 @@
 # Petrichor · Release pages
 
 - [Stay](https://petrichor-band.github.io/release-page/stay/) conserve aussi les anciens liens à la racine avec leurs paramètres.
-- [T.O.Y.K.](https://petrichor-band.github.io/release-page/toyk/) reste en annonce tant qu’aucun lien HTTPS n’est renseigné.
+- [T.O.Y.K.](https://petrichor-band.github.io/release-page/toyk/) reste en annonce sans collecte tant qu’aucun lien HTTPS n’est renseigné.
 
-## Liens de campagne
-
-Exemple à adapter dans Meta Ads (paramètres de l’URL) :
+## Paramètres pour Meta Ads
 
 ```text
-utm_source=meta&utm_campaign=sortie_toyk&utm_content=reel_jardin
+utm_source=meta&utm_campaign=Stay%20d%C3%A9cembre%202026&utm_music_part=breakdown&utm_content=studio
 ```
 
-Utiliser le même nom de campagne pour toutes ses annonces et un contenu distinct par création. Le morceau vient de la page (`release_id` vaut `stay` ou `toyk`). Les liens sans source identifiable restent sans attribution. Une source renseignée compte même sans contenu. Les anciens liens avec `utm_medium` fonctionnent encore, ce champ est ignoré.
+| Dimension | Nouveau lien | Stockage actuel et anciens liens |
+| --- | --- | --- |
+| Source | utm_source | utm_source |
+| Campaign | utm_campaign | utm_medium |
+| Music Part | utm_music_part | utm_campaign |
+| Creative | utm_content | utm_content |
 
-## Mise en ligne de TOYK
+Pour les nouveaux liens, omettre utm_medium. Sa présence sans utm_music_part indique un ancien lien. Le site convertit les deux formats vers les mêmes colonnes pour conserver l’historique. Sans Medium ni Music Part, Campaign désigne la campagne. Les valeurs manquantes restent vides.
 
-1. Vérifier la fonction Supabase `track` avant d’ouvrir les liens. Elle doit conserver `release_id` pour les événements `session` et `click`, accepter les trois UTM facultatifs et fonctionner sans `utm_medium`. Le code serveur est extérieur à ce dépôt.
-2. Dans `toyk/index.html`, ajouter un `href` HTTPS à chaque destination confirmée et remplacer « Coming soon » par « Out now ». Vérifier le pixel associé dans `app.js`. Dès le premier lien actif, le suivi des visites démarre. Seuls les liens actifs déclenchent `StreamingClick`. Un clic sortant ne confirme aucune écoute.
-3. Depuis la racine, lancer `node --test tests/tracking.cjs` (simulation sans réseau). GitHub Pages publie la racine de `main`.
+Le morceau vient de la page. Les sessions sont séparées par morceau et attribution, avec 30 minutes d’inactivité maximum. Seuls les liens HTTPS actifs déclenchent StreamingClick. Un clic sortant ne confirme aucune écoute.
 
-## Historique et intégration
+## Avant la sortie de TOYK
 
-`supabase/acquisition.sql` est un modèle à valider sur une copie. Exécuter d’abord la requête d’inventaire seule. Vérifier les contraintes, les droits et le traitement serveur. Ne sélectionner que les tables contenant les trois UTM et un identifiant de session, exclusivement dédiées à Stay avant TOYK. Le script s’arrête si aucune table n’est indiquée.
+1. Valider la migration ci-dessous et vérifier le stockage du morceau.
+2. Dans app.js, remplacer uniquement `toyk: null` par `toyk: "IDENTIFIANT_NUMERIQUE"` avec le numéro du pixel dédié. Sans identifiant, aucun pixel Meta ne démarre pour TOYK.
+3. Dans toyk/index.html, ajouter un href HTTPS à chaque destination confirmée et remplacer « Coming soon » par « Out now ». Le premier lien actif démarre la collecte.
+4. Tester avec `node --test tests/tracking.cjs` (simulation sans réseau). GitHub Pages publie la racine de main.
 
-Les vues privées normalisent les trois champs sans supprimer les anciennes colonnes. Si les clics ne contiennent pas les UTM, récupérer ces derniers depuis les sessions par `session_id` unique. Conserver les dates, les types d’événements et les plateformes des tables d’origine pour les agrégats. Exclure les sources nulles du bilan d’acquisition. Avant bascule, comparer les volumes par jour et par destination et vérifier la persistance du morceau sur les deux types d’événements.
+## Migration proposée, à approuver avant application
+
+La fonction track conserve les quatre champs dans sessions. Les clics rejoignent sessions.id via clicks.session_id. Le site transmet déjà release_id mais track ne l’enregistre pas encore.
+
+1. Confirmer que l’historique provient exclusivement de Stay. Tester supabase/acquisition.sql sur une copie. Les vues privées conservent les valeurs brutes dans les tables existantes. Aucun accès public aux vues n’est nécessaire.
+2. Pendant que TOYK reste en annonce, ajouter release_id à sessions et reprendre Stay comme prévu dans le script. Dans les deux chemins de création de session de track (visite et clic sans session), valider puis enregistrer release_id. Refuser les valeurs autres que stay et toyk et les conflits avec une session existante. Contrôler les sessions sans identifiant pendant la transition avant de rendre le champ obligatoire. Ne jamais affecter Stay par défaut après ouverture de TOYK.
+3. Pour le futur filtre, utiliser release_id sur chacune des deux vues. Calculer les visites et les pages vues depuis acquisition et les clics par plateforme depuis outbound_clicks. Exclure les sources nulles du bilan d’acquisition uniquement. Vérifier les volumes par jour et plateforme avant bascule.

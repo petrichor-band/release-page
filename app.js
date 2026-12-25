@@ -3,9 +3,9 @@
   if (!release) return;
   const pixelId = {
     stay: "1399439901620275",
-    toyk: "1399439901620275"
+    toyk: null // Identifiant du pixel dédié à TOYK, à renseigner avant la sortie.
   }[release.id];
-  if (!pixelId) return;
+  if (!/^[0-9]+$/.test(pixelId)) return;
 
   !function(f,b,e,v,n,t,s) {
     if(f.fbq)return;

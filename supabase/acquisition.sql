@@ -1,44 +1,43 @@
--- Inventaire sans données. Vérifier les tables alimentées par track avant migration.
-select table_name, column_name, data_type, is_nullable
-from information_schema.columns
-where table_schema = 'public'
-  and column_name in ('session_id','release_id','platform','utm_source',
-                      'utm_medium','utm_campaign','utm_content')
-order by table_name, column_name;
-
--- Renseigner uniquement les tables réservées aux pages Petrichor, dont tout
--- l'historique sans release_id correspond à Stay. Exécuter avant les liens TOYK.
+-- PROPOSITION NON APPLIQUÉE. Avant ouverture des liens TOYK uniquement.
+-- Confirmer que toutes les sessions existantes sont celles de Stay.
+-- Déployer aussi la prise en charge de release_id dans track (voir README).
 begin;
-do $migration$
-declare
-  targets regclass[] := array[]::regclass[]; -- ex. array['public.sessions'::regclass]
-  target regclass;
-  view_name text;
+alter table public.sessions add column release_id text
+  check (release_id in ('stay', 'toyk'));
+update public.sessions set release_id = 'stay' where release_id is null;
+
+-- Schéma hors API publique, à consulter depuis un service autorisé.
+create schema release_reporting;
+revoke all on schema release_reporting from public, anon, authenticated;
+create view release_reporting.acquisition with (security_invoker = true) as
+select id as session_id, release_id, started_at, page_views,
+       case when lower(trim(utm_source)) not in
+           ('', 'unknown', 'inconnu', 'inconnue', 'null', '(not set)')
+         then lower(trim(utm_source)) end as source,
+       nullif(trim(utm_medium), '') as campaign,
+       nullif(trim(utm_campaign), '') as music_part,
+       nullif(trim(utm_content), '') as creative
+from public.sessions;
+
+create view release_reporting.outbound_clicks with (security_invoker = true) as
+select c.id as click_id, c.clicked_at, c.platform, c.session_id,
+       s.release_id, s.source, s.campaign, s.music_part, s.creative
+from public.clicks c join release_reporting.acquisition s using (session_id);
+
+-- Vérifier qu’aucun clic ne disparaît et qu’aucune session n’est dupliquée.
+do $$
 begin
-  if cardinality(targets) = 0 then
-    raise exception 'Confirmer les tables de track dans targets';
+  if (select count(*) from release_reporting.outbound_clicks) <>
+     (select count(*) from public.clicks)
+     or (select count(distinct session_id) from release_reporting.acquisition) <>
+        (select count(*) from public.sessions) then
+    raise exception 'Écart de volumes après rapprochement';
   end if;
-  foreach target in array targets loop
-    select relname || '_acquisition' into strict view_name
-    from pg_class where oid = target and relnamespace = 'public'::regnamespace
-      and relkind = 'r';
-
-    execute format('alter table %s add column if not exists release_id text', target);
-    execute format('update %s set release_id = ''stay'' where release_id is null', target);
-
-    -- Les valeurs brutes, dont utm_medium, restent intactes.
-    execute format($view$
-      create or replace view public.%I with (security_invoker = true) as
-        select session_id, release_id,
-          case when lower(trim(utm_source)) not in
-            ('', 'unknown', 'inconnu', 'inconnue', 'null', '(not set)')
-            then lower(trim(utm_source)) end as utm_source,
-          nullif(trim(utm_campaign), '') as utm_campaign,
-          nullif(trim(utm_content), '') as utm_content
-        from %s
-    $view$, view_name, target);
-    execute format('revoke all on public.%I from public, anon, authenticated', view_name);
-  end loop;
-end
-$migration$;
+end $$;
 commit;
+
+-- Exemple de filtre pour les clics attribués. Compter les visites séparément.
+-- select campaign, music_part, creative, platform, count(*) as clicks
+-- from release_reporting.outbound_clicks
+-- where release_id = 'stay' and source is not null
+-- group by campaign, music_part, creative, platform;

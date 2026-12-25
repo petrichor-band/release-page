@@ -1,112 +1,62 @@
-const ANALYTICS_CONFIG = {
-    TRACK_URL: "https://minondxdissssqrzhwuu.supabase.co/functions/v1/track",
-};
+(() => {
+  const links = document.querySelectorAll('a[data-platform][href^="https://"]');
+  // Une annonce sans destination reste en prévisualisation.
+  if (!links.length) return;
 
+  const id = document.documentElement.dataset.releaseId;
+  const params = new URLSearchParams(location.search);
+  const source = params.get("utm_source")?.trim().toLowerCase();
+  const utm = {
+    utm_source: !source || ["unknown", "inconnu", "inconnue", "null", "(not set)"].includes(source)
+      ? null : source,
+    utm_campaign: params.get("utm_campaign")?.trim() || null,
+    utm_content: params.get("utm_content")?.trim() || null
+  };
+  window.releaseTracking = { id, links, utm };
 
-function getSessionId() {
-    const idKey = "release_session_id";
-    const timeKey = "release_session_last_activity";
-
-    const now = Date.now();
-    const timeout = 30 * 60 * 1000;
-
-    let sessionId = localStorage.getItem(idKey);
-    const storedTime = localStorage.getItem(timeKey);
-    const lastActivity = Number(storedTime);
-
-    if (
-        !sessionId ||
-        !lastActivity ||
-        now - lastActivity > timeout
-    ) {
-        sessionId = crypto.randomUUID();
-        localStorage.setItem(idKey, sessionId);
+  const endpoint = "https://minondxdissssqrzhwuu.supabase.co/functions/v1/track";
+  const key = "release_session:" + id;
+  const attribution = JSON.stringify(utm);
+  let session;
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (saved?.attribution === attribution && saved.id && Date.now() - saved.time < 1800000) {
+      session = saved;
     }
+  } catch { /* Stockage indisponible ou illisible. */ }
 
-    localStorage.setItem(timeKey, String(now));
-
-    return sessionId;
-}
-
-
-function getUtmParams() {
-    const params = new URLSearchParams(window.location.search);
-
-    return {
-        utm_source: params.get("utm_source"),
-        utm_medium: params.get("utm_medium"),
-        utm_campaign: params.get("utm_campaign"),
-        utm_content: params.get("utm_content")
-    };
-}
-
-async function registerPageView() {
-    const payload = {
-        type: "session",
-        session_id: getSessionId(),
-        ...getUtmParams()
-    };
-
+  async function send(type, platform) {
     try {
-        const response = await fetch(
-            ANALYTICS_CONFIG.TRACK_URL,
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(payload),
-                keepalive: true
-            }
-        );
-
-        if (!response.ok) {
-            console.error(
-                "Analytics session error:",
-                response.status
-            );
-        }
-    } catch (error) {
-        console.error("Analytics session failed:", error);
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type, session_id: session.id, release_id: id, platform, ...utm }),
+        keepalive: true
+      });
+      if (!response.ok) console.error("Analytics", type, response.status);
+    } catch {
+      console.error("Analytics failed", type);
     }
-}
+  }
 
+  function refreshSession() {
+    const now = Date.now();
+    const expired = !session || now - session.time >= 1800000;
+    if (expired) session = { id: crypto.randomUUID(), attribution };
+    session.time = now;
+    try {
+      localStorage.setItem(key, JSON.stringify(session));
+    } catch { /* La session reste en mémoire. */ }
+    return expired;
+  }
 
-function registerClick(platform) {
-    const payload = {
-        type: "click",
-        session_id: getSessionId(),
-        platform,
-        ...getUtmParams()
-    };
-
-    fetch(
-        ANALYTICS_CONFIG.TRACK_URL,
-        {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(payload),
-            keepalive: true
-        }
-    ).catch(error => {
-        console.error("Analytics click failed:", error);
+  if (!window.crypto?.randomUUID) return;
+  refreshSession();
+  send("session");
+  for (const link of links) {
+    link.addEventListener("click", () => {
+      if (refreshSession()) send("session");
+      send("click", link.dataset.platform);
     });
-}
-
-
-document.addEventListener("DOMContentLoaded", () => {
-
-    registerPageView();
-
-    const buttons = document.querySelectorAll("[data-platform]");
-
-    buttons.forEach(button => {
-        button.addEventListener("click", () => {
-            const platform = button.dataset.platform;
-
-            registerClick(platform);
-        });
-    });
-});
+  }
+})();
